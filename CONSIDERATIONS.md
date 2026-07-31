@@ -1,0 +1,4 @@
+# Considerations — Place-Time
+
+- Selected-cell highlight on the Cesium globe uses pure `Cesium.Color.RED` (`src/ui/app.ts:402-406`) while every other "active/selected" UI element (era-btn active state, slider accent, year display, input focus) uses the brand accent `#e94560` (`index.html`). Could be deliberate — pure red may read more clearly against varied terrain/imagery than the muted brand pink — or just an oversight. Needs a human call on whether the globe highlight should switch to `#e94560`.
+- Three era-quick-jump buttons break the established `Name<br><small>Date</small>` label pattern used by the other 17: `0 CE` and `1900` show only a date with no name, `Today` shows only a name with no date (`index.html`, era-btn row). Decide whether to add names/dates to match the pattern or keep them as intentional simplified anchors.
