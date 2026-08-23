@@ -91,7 +91,7 @@ Ingestion pipeline (src/ingest/)
 GeoJSON bundles (data/)
     ↓
 ├── CLI query (src/cli/query.ts)          point-in-polygon, temporal filter
-├── Web UI  (src/ui/app.ts + index.html)  Leaflet, time slider, click-to-query
+├── Web UI  (src/ui/app.ts + index.html)  Cesium globe, time slider, click-to-query
 └── QGIS export (export/*.qlr)            layer definition files
 ```
 
@@ -136,6 +136,15 @@ GPlates returns an equirectangular PNG (green land, white ocean). White pixels a
 2. **Embedding pipeline** — `EmbeddingSearchPipeline.searchSource()` is a placeholder; needs a real vector index
 3. **OpenDomesday API offline** — full Yorkshire Domesday: https://hydra.hull.ac.uk/resources/hull:domesdayDisplaySet
 4. **Cliopatria license** — CC-BY-NC; commercial use requires alternatives or negotiation
+
+---
+
+## Agent access
+
+[`MCP.md`](MCP.md) specs an MCP server over the query engine — the same
+place+year question the CLI answers, plus the timescale an agent needs to read
+the answer. Not built yet; the document also records which scripts must stay out
+of it (every `ingest:*` and grid-regeneration step).
 
 ---
 
