@@ -418,7 +418,7 @@ function deselect(): void {
 }
 
 // ---------------------------------------------------------------------------
-// GeoJSON helpers â€” browser fetch (async, no Node.js deps)
+// GeoJSON helpers — browser fetch (async, no Node.js deps)
 // ---------------------------------------------------------------------------
 const geoJsonCache = new Map<string, GeoJSON.FeatureCollection>();
 
@@ -453,7 +453,7 @@ function pointInGeometry(lng: number, lat: number, geometry: GeoJSON.Geometry): 
 }
 
 // ---------------------------------------------------------------------------
-// Info panel â€” async so it can fetch Cliopatria + constituencies
+// Info panel — async so it can fetch Cliopatria + constituencies
 // ---------------------------------------------------------------------------
 let infoPanel: HTMLDivElement | null = null;
 
@@ -495,10 +495,10 @@ async function showInfoPanel(cellId: string): Promise<void> {
   }
 
   const geoLine = geoEpoch
-    ? `<div style="margin-top:0.3rem"><span style="color:#555">Geo epoch</span><br>${geoEpoch.name}${geoEpoch.description ? ' â€” ' + geoEpoch.description : ''}</div>`
+    ? `<div style="margin-top:0.3rem"><span style="color:#555">Geo epoch</span><br>${geoEpoch.name}${geoEpoch.description ? ' — ' + geoEpoch.description : ''}</div>`
     : '';
   const polLine = polEpoch
-    ? `<div style="margin-top:0.3rem"><span style="color:#555">Political epoch</span><br>${polEpoch.name}${polEpoch.description ? ' â€” ' + polEpoch.description : ''}</div>`
+    ? `<div style="margin-top:0.3rem"><span style="color:#555">Political epoch</span><br>${polEpoch.name}${polEpoch.description ? ' — ' + polEpoch.description : ''}</div>`
     : '';
 
   infoPanel = document.createElement('div');
@@ -513,7 +513,7 @@ async function showInfoPanel(cellId: string): Promise<void> {
   infoPanel.innerHTML = `
     <div style="overflow:hidden">
       <strong style="color:#e94560;font-size:0.8rem">Cell Info</strong>
-      <button id="cell-info-close" style="float:right;background:none;border:none;color:#888;font-size:1rem;cursor:pointer;padding:0;line-height:1;">x</button>
+      <button id="cell-info-close" style="float:right;background:none;border:none;color:#888;font-size:1rem;cursor:pointer;padding:0;line-height:1;">×</button>
     </div>
     <hr style="border:none;border-top:1px solid #2a2a3e;margin:0.5rem 0">
     <div><span style="color:#555">H3 ID</span><br><span style="word-break:break-all;font-size:0.65rem">${cellId}</span></div>

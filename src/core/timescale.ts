@@ -38,7 +38,7 @@ export function position(config: TimescaleConfig, T: number): number {
   // T = 0 → position 0 (present anchor)
   // T < 0 → linear future extension
   const futurePerUnit = config.futureYearsPerUnit ?? 100;
-  return Math.abs(T) / futurePerUnit;
+  return T / futurePerUnit;   // T <= 0 here, so the future is negative
 }
 
 /**
@@ -53,7 +53,7 @@ export function yearsBeforePresent(config: TimescaleConfig, pos: number): number
     return Math.pow(base, pos * Math.log(anchor) / Math.log(base));
   }
   const futurePerUnit = config.futureYearsPerUnit ?? 100;
-  return -pos * futurePerUnit;
+  return pos * futurePerUnit;   // pos < 0 -> negative years-before-present
 }
 
 /**
@@ -278,63 +278,69 @@ export const POLITICAL_EPOCHS: PoliticalEpoch[] = [
   {
     name: 'Iron Age',
     positionStart: p(2_800),
-    positionEnd: p(1963),
+    positionEnd: p(1957),
     description: 'Celtic Britain, hillforts, tribal territories, La Tène culture',
     fiveTownsRelevance: 'Iron Age tribal territory — Brigantes controlled Yorkshire',
   },
   {
     name: 'Roman Britain',
-    positionStart: p(1963),
-    positionEnd: p(1536),
+    positionStart: p(1957),
+    positionEnd: p(1590),
     description: 'Roman conquest 43 AD, roads, forts, villas, 400-year occupation',
     fiveTownsRelevance: '⭐ Roman Causennae at Pontefract — Roman road (York to Lincoln) passes through',
   },
   {
     name: 'Anglo-Saxon',
-    positionStart: p(1400),
-    positionEnd: p(1066),
+    positionStart: p(1590),
+    positionEnd: p(934),
     description: 'Angles, Saxons, Jutes settle, English kingdoms, Christianisation',
     fiveTownsRelevance: 'Anglo-Saxon kingdoms: Northumbria, Mercia — Five Towns on boundary',
   },
   {
     name: 'Norman-Medieval',
     positionStart: p(934),
-    positionEnd: p(1485),
+    positionEnd: p(515),
     description: 'Norman Conquest, feudal system, castles, monasteries, Black Death',
     fiveTownsRelevance: '⭐ Doomsday Book 1086: Tanshelf (Pontefract), Leoperce (Castleford); Pontefract Castle built',
   },
   {
     name: 'Tudor-Stuart',
-    positionStart: p(500),
-    positionEnd: p(350),
+    positionStart: p(515),
+    positionEnd: p(286),
     description: 'Dissolution of monasteries, Reformation, English Civil War',
     fiveTownsRelevance: 'Pontefract Castle: Royalist stronghold, three sieges 1644–45; Dissolution seizures',
   },
   {
     name: 'Georgian',
-    positionStart: p(300),
-    positionEnd: p(120),
+    positionStart: p(286),
+    positionEnd: p(163),
     description: 'Industrial Revolution begins,Enclosure, urban growth, Parliament reform',
     fiveTownsRelevance: '⭐ Georgian: Five Towns emerge as coal-mining and textile centre; turnpike roads',
   },
   {
     name: 'Victorian',
-    positionStart: p(84),
-    positionEnd: p(4),
+    positionStart: p(163),
+    positionEnd: p(99),
     description: 'Industrial peak, railways, mining towns, Empire, working-class identity',
     fiveTownsRelevance: '⭐ Victorian: Coal mines at peak; Featherstone, Knottingley, Pontefract; railways connect all five towns; severe poverty',
   },
   {
     name: 'Modern',
-    positionStart: p(4),
-    positionEnd: 0,
+    positionStart: p(99),
+    // Not 0. The scale is logarithmic in years-before-present, so T = 1
+    // maps to log(1) = 0: the final year before the anchor is
+    // indistinguishable from the anchor itself. An exclusive 0 bound
+    // therefore drops 1999 AND 2000 out of Modern and into Future. The
+    // epsilon lets the last epoch own position 0, which is where the log
+    // scale's resolution runs out rather than where history does.
+    positionEnd: -1e-9,
     description: 'Post-war reconstruction, deindustrialisation, mining decline, austerity',
     fiveTownsRelevance: '1984–85 miners\' strike: Featherstone violence; pit closures; economic transformation',
   },
   {
     name: 'Future',
     positionStart: 0,
-    positionEnd: Infinity,
+    positionEnd: -Infinity,
     description: 'Projected — linear extension from present year',
     fiveTownsRelevance: 'TBD',
   },
@@ -343,17 +349,35 @@ export const POLITICAL_EPOCHS: PoliticalEpoch[] = [
 // ─── Epoch lookup utilities ───────────────────────────────────────────────────
 
 /**
+ * Membership test for an epoch range.
+ *
+ * Position measures depth into the PAST, so every epoch table is written
+ * oldest-first and `positionStart` (older) is NUMERICALLY LARGER than
+ * `positionEnd` (newer).
+ *
+ * Half-open as (newer, older]: a boundary year belongs to the epoch it
+ * BEGINS, which is what the iconic dates demand — 43 is the Roman conquest,
+ * 1066 is Norman, 1837 is Victorian. The one cost is that position 0 (the
+ * `presentYear` anchor itself) falls to `Future` rather than `Modern`; it is
+ * a single degenerate point at the end of the scale.
+ */
+function inRange(pos: number) {
+  return (e: { positionStart: number; positionEnd: number }) =>
+    pos <= e.positionStart && pos > e.positionEnd;
+}
+
+/**
  * Find which geological epoch(s) are active at a given position.
  */
 export function geologicalEpochAtPosition(pos: number): GeologicalEpoch | null {
-  return GEOLOGICAL_EPOCHS.find(e => pos >= e.positionStart && pos < e.positionEnd) ?? null;
+  return GEOLOGICAL_EPOCHS.find(inRange(pos)) ?? null;
 }
 
 /**
  * Find which political epoch is active at a given position.
  */
 export function politicalEpochAtPosition(pos: number): PoliticalEpoch | null {
-  return POLITICAL_EPOCHS.find(e => pos >= e.positionStart && pos < e.positionEnd) ?? null;
+  return POLITICAL_EPOCHS.find(inRange(pos)) ?? null;
 }
 
 /**
