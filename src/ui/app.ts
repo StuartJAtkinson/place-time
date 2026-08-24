@@ -386,6 +386,11 @@ viewer.scene.postRender.addEventListener(() => {
 // ---------------------------------------------------------------------------
 // Selected cell prism
 // ---------------------------------------------------------------------------
+// Brand accent, matching index.html's #e94560 (era-btn active, slider, year
+// readout, Cell Info heading). Selection used to be pure red here and the brand
+// accent everywhere else, so "selected" meant two different colours.
+const ACCENT = Cesium.Color.fromCssColorString('#e94560');
+
 let selectedPrism: Cesium.Entity | null = null;
 let selectedCellId: string | null = null;
 
@@ -400,10 +405,10 @@ function selectCellById(id: string): void {
     polygon: {
       hierarchy: new Cesium.PolygonHierarchy(positions),
       material: new Cesium.ColorMaterialProperty(
-        Cesium.Color.RED.withAlpha(0.15)
+        ACCENT.withAlpha(0.15)
       ) as unknown as Cesium.MaterialProperty,
       outline: true,
-      outlineColor: Cesium.Color.RED.withAlpha(0.9),
+      outlineColor: ACCENT.withAlpha(0.9),
       outlineWidth: 2.5,
       height: 0,
       extrudedHeight: COLUMN_TOP_M,
