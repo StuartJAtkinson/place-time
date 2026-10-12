@@ -522,7 +522,7 @@ async function showInfoPanel(cellId: string): Promise<void> {
     </div>
     <hr style="border:none;border-top:1px solid #2a2a3e;margin:0.5rem 0">
     <div><span style="color:#555">H3 ID</span><br><span style="word-break:break-all;font-size:0.65rem">${cellId}</span></div>
-    <div style="margin-top:0.3rem"><span style="color:#555">Centroid</span><br>${cellLat.toFixed(4)}N, ${Math.abs(cellLng).toFixed(4)}W</div>
+    <div style="margin-top:0.3rem"><span style="color:#555">Centroid</span><br>${Math.abs(cellLat).toFixed(4)}${cellLat < 0 ? 'S' : 'N'}, ${Math.abs(cellLng).toFixed(4)}${cellLng < 0 ? 'W' : 'E'}</div>
     <div style="margin-top:0.3rem"><span style="color:#555">Era</span><br>${formatYear(currentYear)}</div>
     <div style="margin-top:0.3rem"><span style="color:#555">Plate</span><br>${plateName}</div>
     ${geoLine}
