@@ -147,7 +147,7 @@ Phase 8: 🔲 Global Extension (optional)
 ### Phase 1 Decision Gate
 
 **Criteria:**
-- [ ] Hex grid coverage validated in QGIS (all Five Towns settlements within grid)
+- [x] Hex grid coverage validated in QGIS (all Five Towns settlements within grid)
 - [ ] Cell count confirmed: res 7 = 323, res 8 = 2,270
 - [ ] fraxen/tectonicplates loaded — Eurasian Plate covers UK correctly
 - [ ] BGS bedrock queried — Carboniferous Coal Measures visible under Pontefract
