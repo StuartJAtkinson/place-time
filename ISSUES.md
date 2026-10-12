@@ -14,3 +14,7 @@
 - [x] **`#time-panel`'s outer border uses a different navy than every other divider in the panel** — the sole `#1a1a2e` is now `#2a2a3e`, matching `.era-btn`, `#ce-input`, the info-panel border and its `<hr>`. *(resolved 2026-08-23)*
 - [x] **Info panel close button is a bare lowercase `x` character** — now `×` (U+00D7). *(resolved 2026-08-23)*
 - [x] **"No issues currently tracked" placeholder** — deleted; the file has real history now. *(resolved 2026-08-23)*
+
+## Needs input (Auto Continue)
+*Left by Auto Continue 2026-10-12 — decide these, then clear CONSIDERATIONS.md.*
+- The Phase 1 gate says res 7 = 323 and res 8 = 2,270 cells, but the grid files hold 151 and 1,065 (187 / 1,307 at first commit). No commit ever had 323 / 2,270. See `.atelier/views/grid-cell-counts.html`. Accept the actual counts (a), or regenerate the grid to the stated counts (b)?
