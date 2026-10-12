@@ -1,8 +1,8 @@
 # Issues — Place-Time
 
 ## Open
-
-_None._
+- [ ] **Cell Info centroid hard-codes `N`/`W`** — `src/ui/app.ts:525` prints `${cellLat}N, ${Math.abs(cellLng)}W`, so any cell east of Greenwich (the UK grid runs to 5.05°E; clicks anywhere resolve via `latLngToCell`) shows its longitude as West, and southern-hemisphere latitudes show as North. Pick `E`/`W` and `N`/`S` from the sign. *(found 2026-10-12)*
+- [ ] **CE year input goes stale on era buttons outside 0–2024** — `setYear()` in `src/ui/app.ts` only syncs `#ce-input` when `0 ≤ y ≤ 2024`, though the input accepts `-100000…2100`; clicking `Classical / 500 BCE` leaves the box showing the previous CE year while `#year-display` reads `500 BCE`. Sync `ceInput` across its own min/max range (and only the slider to 0–2024). *(found 2026-10-12)*
 
 ## Resolved
 - [x] **Globe highlight used pure red while the rest of the UI used the brand accent** - `src/ui/app.ts` now builds an `ACCENT` colour from `#e94560` and uses it for both the selected cell's fill and outline, so "selected" is one colour across the era buttons, slider, year readout, Cell Info heading and the globe. The legibility argument for pure red was checked against the real terrain palette (pale greens, tans, sea blues) rather than assumed; the accent reads clearly on all of them. *(resolved 2026-08-24)*
