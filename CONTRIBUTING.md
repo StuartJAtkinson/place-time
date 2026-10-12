@@ -307,8 +307,9 @@ Before proceeding from Phase 1 to Phase 2:
 
 - [ ] **QGIS Validation:** Load `export/place-time-five-towns.qlr` — confirm all 11 layers load correctly
 - [ ] **Hex grid check:** Verify res 7 (323 cells) and res 8 (2,270 cells) grids loaded
+- [x] **Settlement coverage:** `npm run verify:coverage` — all 5 towns + 10 Domesday points inside the res 7/8/9 grids
 - [ ] **BGS API test:** Confirm BGS OGC API is accessible
-- [ ] **fraenx tectonic plates:** Load `data/geology/tectonic-plates.geojson` — verify Eurasian Plate covers UK
+- [ ] **fraxen tectonic plates:** Load `data/geology/tectonic_plates.geojson` — verify Eurasian Plate covers UK
 - [ ] **BGS bedrock:** Query Five Towns bbox — confirm Carboniferous Coal Measures under Pontefract
 - [ ] **Coordinate transform:** Verify BNG→WGS84 transformation working
 - [ ] **Phase 1 Decision Gate:** Stuart approves hex grid + geological data
@@ -360,13 +361,14 @@ npx tsc --watch              # Watch TypeScript changes
 npm run ingest:geology       # Run geological ingestion pipeline
 npm run ingest:historical    # Run historical ingestion pipeline
 npm run ingest:boundaries   # Run political ingestion pipeline
-npm run generate:qlr        # Generate QGIS layer files
+npm run build:qgis          # Generate QGIS project file
 
 # Development
 npm run dev                  # Start development server (Cesium UI)
 npm run query                # Run CLI query
 
 # Validation
+npm run verify:coverage      # Every Five Towns settlement inside the hex grid
 ogrinfo --version            # Check GDAL installation
 curl https://ogcapi.bgs.ac.uk/collections | jq  # Test BGS API
 curl https://opendomesday.org/api/v1/place/?limit=5 | jq  # Test OpenDomesday API

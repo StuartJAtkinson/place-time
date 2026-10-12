@@ -40,6 +40,9 @@ npm run ingest:all
 # Regenerate H3 grids
 npx tsx scripts/phase1-grid-calibration.ts
 
+# Check every Five Towns settlement falls inside the grid
+npm run verify:coverage
+
 # Regenerate QGIS project file
 npm run build:qgis
 ```
