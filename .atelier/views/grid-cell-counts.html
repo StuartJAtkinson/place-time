@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Five Towns grid cell counts</title>
+<style>body{font:14px system-ui;background:#060608;color:#ccc;padding:1rem}table{border-collapse:collapse}td,th{border:1px solid #2a2a3e;padding:.3rem .6rem;text-align:right}th{color:#e94560}td:first-child{text-align:left}.bad{color:#e94560}</style>
+<h3>Phase 1 gate: "res 7 = 323, res 8 = 2,270"</h3>
+<table>
+<tr><th>Source</th><th>res 7</th><th>res 8</th><th>res 9</th></tr>
+<tr><td>Gate / research/04 claim</td><td>323</td><td>2,270</td><td>—</td></tr>
+<tr><td>Grid files at first commit cc1e004</td><td>187</td><td>1,307</td><td>—</td></tr>
+<tr><td>Grid files now (d7b6b14, data/five-towns/)</td><td class="bad">151</td><td class="bad">1,065</td><td>70</td></tr>
+<tr><td>Pure H3 polyfill of research/04 tight bbox</td><td>72</td><td>496</td><td>—</td></tr>
+<tr><td>Cell edge in current files (cellEdgeM)</td><td>1,470 m</td><td>554 m</td><td>2,154 m</td></tr>
+</table>
+<p>No commit ever held 323 / 2,270 cells. The current grid covers all 15 settlements (<code>npm run verify:coverage</code>).</p>
+<h3>Options</h3>
+<table>
+<tr><th></th><th>What happens</th></tr>
+<tr><td>(a) Accept the actual counts</td><td>Gate becomes res 7 = 151, res 8 = 1,065, and a count assertion gets added to verify:coverage</td></tr>
+<tr><td>(b) Regenerate the grid</td><td>Widen the extent until res 7 ≈ 323 and res 8 ≈ 2,270, then re-check coverage</td></tr>
+</table>
