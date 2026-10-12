@@ -8,6 +8,7 @@
     "build": "tsc",
     "verify:hexalog": "tsx scripts/verify-hexalog.ts",
     "verify:epochs": "tsx scripts/verify-epochs.ts",
+    "verify:coverage": "tsx scripts/validate-grid-coverage.ts",
     "ingest:geology": "tsx src/ingest/geology.ts",
     "ingest:historical": "tsx src/ingest/historical.ts",
     "ingest:boundaries": "tsx src/ingest/boundaries.ts",
