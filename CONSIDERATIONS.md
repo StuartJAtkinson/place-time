@@ -1,1 +1,1 @@
-- The Phase 1 gate says res 7 = 323 and res 8 = 2,270 cells, but the grid files hold 151 and 1,065 (187 / 1,307 at first commit). No commit ever had 323 / 2,270. See `.atelier/views/grid-cell-counts.html`. Accept the actual counts (a), or regenerate the grid to the stated counts (b)?
+

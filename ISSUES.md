@@ -1,6 +1,7 @@
 # Issues — Place-Time
 
 ## Open
+- [ ] **The Phase 1 gate says res 7 = 323 and res 8 = 2,270 cells, but the grid files hold 151 and 1,065 (187 / 1,307 at first commit). No commit ever had 323 / 2,270. See `.atelier/views/grid-cell-counts.html`. Accept the actual counts (a), or regenerate the grid to the stated counts (b)?** — decided: b. Implement this decision. *(answered 2026-10-12)*
 - [ ] **CE year input goes stale on era buttons outside 0–2024** — `setYear()` in `src/ui/app.ts` only syncs `#ce-input` when `0 ≤ y ≤ 2024`, though the input accepts `-100000…2100`; clicking `Classical / 500 BCE` leaves the box showing the previous CE year while `#year-display` reads `500 BCE`. Sync `ceInput` across its own min/max range (and only the slider to 0–2024). *(found 2026-10-12)*
 - [ ] **`five-towns-places.geojson` puts three towns kilometres from where they are** — `scripts/generate-five-towns-test-data.mjs` writes Normanton `-1.223`, Castleford `-1.283`, Featherstone `-1.289` (lng). The OSM points in `data/historical/yorkshire-settlements-osm.geojson` have them at `-1.419`, `-1.352`, `-1.358`. Regenerate `public/data/five-towns-places.geojson` from the OSM points. *(found 2026-10-12)*
 
