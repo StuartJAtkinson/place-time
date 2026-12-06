@@ -532,20 +532,10 @@ npm run build:qgis                                  # Regenerate QGIS .qlr
 
 ---
 
-## Portfolio alignment — map-suite seed; share Overpass with heart-on-a-sleeve (FEATURE-MATRIX §I)
+## Portfolio alignment — foundational ontology/package for map-merch (retired map-suite, 2026-12-06)
 
-place-time is the portfolio's canonical for **H3 spatial indexing + temporal layering
-+ multi-source geo ingestion**. Source: `H:\GitHub\place-time\src\core\hexalog.ts`,
-`H:\GitHub\place-time\src\ingest\{geology,historical,boundaries}.ts` (historical.ts
-holds the Overpass client).
+`map-suite` was retired as an empty stub on 2026-12-06. `place-time` is the foundational **H3 spatial-temporal ontology, data architecture, and tooling package** (`src/core/hexalog.ts`, `src/ingest/{geology,historical,boundaries}.ts`).
 
-The sibling canonical is heart-on-a-sleeve for **OSM→SVG/STL rendering + Cesium
-selection + cosLat projection** (`H:\GitHub\heart-on-a-sleeve\backend\app\services\
-osm_fetcher.py`, `svg_generator.py`). git-suite PLAN.md already plans to fold
-place-time into a `map-suite` hub — **these two repos are that seed.**
-
-**Caveat (real):** place-time is TypeScript, heart-on-a-sleeve is Python, so there is
-no literal shared import today. What to share now: the **Overpass query templates** and
-the **cosLat projection math** as a documented spec both copy from, not two
-independently-tuned versions. When `map-suite` is built, pick one runtime and make the
-Overpass client + cosLat helper first-class there; this repo owns the H3/temporal half.
+- **Relationship to `map-merch` (formerly `heart-on-a-sleeve`):** `map-merch` remains a separate **applied business application** (`OSM → SVG/STL print products + Cesium selection + cosLat projection`). Saved shapes and OSM elements produced in `map-merch` are planned to resolve as `place-time` data types and backfill so `map-merch` consumes `place-time`'s spatial data architecture and Overpass/projection tooling as a package.
+- **Scope absorbed from `map-suite`:** AI-assisted GIS (`qgis-mcp`, patch archived locally), vector tiles (`planetiler`), 3D/indoor OSM (`OSM2World`, `streets-gl`, `openindoor6`, `OsmGo`), and procedural terrain/plate references (`worldengine`, `Fantasy-Map-Generator`).
+- **Benchmarks:** QGIS · MapLibre GL · CesiumJS · OpenLayers · Leaflet · OpenMapTiles · ESRI ArcGIS · Mapbox · Felt.
