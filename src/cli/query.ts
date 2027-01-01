@@ -7,6 +7,7 @@
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
+import { civicIndex } from '../core/civic-node.js';
 import { latLngToCell } from 'h3-js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -21,89 +22,6 @@ const KNOWN_PLACES: Record<string, [number, number]> = {
   normanton:    [53.6987, -1.4194],
   wakefield:    [53.6832, -1.4976],
 };
-
-// ---------------------------------------------------------------------------
-// Geometry helpers
-// ---------------------------------------------------------------------------
-
-function pointInRing(px: number, py: number, ring: number[][]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0], yi = ring[i][1];
-    const xj = ring[j][0], yj = ring[j][1];
-    const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-function pointInGeometry(lng: number, lat: number, geometry: GeoJSON.Geometry): boolean {
-  try {
-    if (geometry.type === 'Polygon') {
-      return pointInRing(lng, lat, geometry.coordinates[0] as number[][]);
-    }
-    if (geometry.type === 'MultiPolygon') {
-      return (geometry.coordinates as number[][][][]).some(poly => pointInRing(lng, lat, poly[0]));
-    }
-  } catch { /* skip invalid geometries */ }
-  return false;
-}
-
-/** Signed area of a ring in degree-units (shoelace, no projection) */
-function signedAreaDeg(ring: number[][]): number {
-  let a = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
-  }
-  return a / 2;
-}
-
-/**
- * Polsby-Popper compactness score for a constituency feature.
- * Formula: 4π × area / perimeter²
- * Uses geodesic approximation: converts degrees to metres using midpoint latitude.
- * Returns { pp, areaKm2, perimKm }.
- */
-function constituencyCompactness(
-  f: GeoJSON.Feature
-): { pp: number; areaKm2: number; perimKm: number } {
-  let ring: number[][];
-  if (f.geometry?.type === 'Polygon') {
-    ring = f.geometry.coordinates[0] as unknown as number[][];
-  } else if (f.geometry?.type === 'MultiPolygon') {
-    let maxArea = -Infinity;
-    let biggestPoly: number[][] | undefined;
-    for (const poly of f.geometry.coordinates as unknown as number[][][]) {
-      const a = Math.abs(signedAreaDeg(poly));
-      if (a > maxArea) { maxArea = a; biggestPoly = poly; }
-    }
-    if (!biggestPoly) return { pp: 0, areaKm2: 0, perimKm: 0 };
-    ring = biggestPoly;
-  } else {
-    return { pp: 0, areaKm2: 0, perimKm: 0 };
-  }
-
-  const latMid = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-  const mPerDegLat = 111320;
-  const mPerDegLng = 111320 * Math.cos(latMid * Math.PI / 180);
-
-  let areaM = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    areaM += (ring[j][0] * mPerDegLng) * (ring[i][1] * mPerDegLat)
-           - (ring[i][0] * mPerDegLng) * (ring[j][1] * mPerDegLat);
-  }
-  areaM = Math.abs(areaM / 2);
-
-  let perimM = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const dx = (ring[i][0] - ring[j][0]) * mPerDegLng;
-    const dy = (ring[i][1] - ring[j][1]) * mPerDegLat;
-    perimM += Math.sqrt(dx * dx + dy * dy);
-  }
-
-  const pp = perimM > 0 ? (4 * Math.PI * areaM) / (perimM * perimM) : 0;
-  return { pp, areaKm2: areaM / 1e6, perimKm: perimM / 1000 };
-}
 
 // ---------------------------------------------------------------------------
 // Data loader
@@ -156,14 +74,7 @@ function queryPoint(lat: number, lng: number, year: number) {
   // 2. Cliopatria polities active at this year covering this point
   const cliopatria = loadGeoJson('data/historical/cliopatria-uk.geojson');
   if (cliopatria) {
-    const active = cliopatria.features.filter(f => {
-      if (!f.geometry) return false;
-      const from = f.properties?.FromYear ?? f.properties?.validFrom;
-      const to   = f.properties?.ToYear   ?? f.properties?.validTo;
-      const timeOk = (from == null || from <= year) && (to == null || to >= year);
-      if (!timeOk) return false;
-      return pointInGeometry(lng, lat, f.geometry as GeoJSON.Geometry);
-    });
+    const active = civicIndex(cliopatria).query(lng, lat, year);
 
     console.log(`\n--- Cliopatria Polities at ${year} (covering this location) ---`);
     if (active.length === 0) {
@@ -184,17 +95,17 @@ function queryPoint(lat: number, lng: number, year: number) {
   const wards          = loadGeoJson('data/boundaries/wards-wakefield.geojson');
 
   console.log(`\n--- Modern Administrative Context ---`);
-  console.log(`  District: Wakefield MDC (${wakefield?.features.length ? 'OK' : '?'})`);
+  const district = wakefield && civicIndex(wakefield).query(lng, lat, year)[0];
+  console.log(`  District: ${district ? 'Wakefield MDC (OK)' : 'Not within loaded districts'}`);
 
   if (constituencies) {
-    const pcon = constituencies.features.find(f =>
-      f.geometry && pointInGeometry(lng, lat, f.geometry as GeoJSON.Geometry)
-    );
+    const index = civicIndex(constituencies);
+    const [pcon] = index.query(lng, lat, year);
     const pconName = pcon?.properties?.PCON22NM ?? pcon?.properties?.PCON23NM ?? null;
     console.log(`  Constituency: ${pconName ?? 'Not within loaded constituencies'}`);
 
     if (pcon) {
-      const { pp, areaKm2, perimKm } = constituencyCompactness(pcon);
+      const { pp, areaKm2, perimKm } = index.measure(pcon);
       const rating = pp < 0.2 ? 'WARN highly fragmented' : pp < 0.4 ? '~ moderately fragmented' : 'OK reasonably compact';
       console.log(`  Polsby-Popper: ${pp.toFixed(4)}  (${rating})`);
       console.log(`  Area: ${areaKm2.toFixed(2)} km2  |  Perimeter: ${perimKm.toFixed(2)} km`);
@@ -202,9 +113,7 @@ function queryPoint(lat: number, lng: number, year: number) {
   }
 
   if (wards) {
-    const ward = wards.features.find(f =>
-      f.geometry && pointInGeometry(lng, lat, f.geometry as GeoJSON.Geometry)
-    );
+    const [ward] = civicIndex(wards).query(lng, lat, year);
     const wardName = ward?.properties?.WD23NM ?? null;
     console.log(`  Ward: ${wardName ?? 'Not within loaded wards'}`);
   }

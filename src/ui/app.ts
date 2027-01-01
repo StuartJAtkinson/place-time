@@ -4,7 +4,7 @@ import {
   latLngToCell, getRes0Cells, cellToChildren,
 } from 'h3-js';
 import { COLUMN_TOP_M, hexAreaKm2 } from '../core/hexalog.js';
-import { constituencyCompactness } from '../core/compactness.js';
+import { createCivicIndex } from '../core/civic.js';
 import { yearToPosition, geologicalEpochAtPosition, politicalEpochAtPosition, DEFAULT_CONFIG } from '../core/timescale.js';
 
 import { createMesh, type Mesh } from './tectonics.js';
@@ -391,37 +391,25 @@ function deselect(): void {
 // ---------------------------------------------------------------------------
 // GeoJSON helpers — browser fetch (async, no Node.js deps)
 // ---------------------------------------------------------------------------
-const geoJsonCache = new Map<string, GeoJSON.FeatureCollection>();
+const kernel = fetch('/tectonics.wasm').then(async response => {
+  if (!response.ok) throw new Error('Blood module unavailable');
+  return WebAssembly.compile(await response.arrayBuffer());
+});
 
-async function loadGeoJsonCached(relPath: string): Promise<GeoJSON.FeatureCollection | null> {
-  if (geoJsonCache.has(relPath)) return geoJsonCache.get(relPath)!;
-  try {
-    const res = await fetch('/' + relPath);
-    if (!res.ok) return null;
-    const data = await res.json() as GeoJSON.FeatureCollection;
-    geoJsonCache.set(relPath, data);
-    return data;
-  } catch { return null; }
+function civicLayer(url: URL) {
+  let pending: Promise<ReturnType<typeof createCivicIndex> | null> | undefined;
+  return () => pending ??= Promise.all([kernel, fetch(url).then(async response => {
+    if (!response.ok) throw new Error('Layer unavailable ' + url.pathname);
+    return response.json() as Promise<GeoJSON.FeatureCollection>;
+  })]).then(([module, layer]) => createCivicIndex(module, layer)).catch(error => {
+    pending = undefined;
+    console.error(error);
+    return null;
+  });
 }
 
-function pointInRing(px: number, py: number, ring: number[][]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0], yi = ring[i][1];
-    const xj = ring[j][0], yj = ring[j][1];
-    const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-function pointInGeometry(lng: number, lat: number, geometry: GeoJSON.Geometry): boolean {
-  try {
-    if (geometry.type === 'Polygon') return pointInRing(lng, lat, geometry.coordinates[0] as number[][]);
-    if (geometry.type === 'MultiPolygon') return (geometry.coordinates as number[][][][]).some(poly => pointInRing(lng, lat, poly[0]));
-  } catch {}
-  return false;
-}
+const loadConstituencies = civicLayer(new URL('../../data/boundaries/constituencies-five-towns.geojson', import.meta.url));
+const loadPolities = civicLayer(new URL('../../data/historical/cliopatria-uk.geojson', import.meta.url));
 
 // ---------------------------------------------------------------------------
 // Info panel — async so it can fetch Cliopatria + constituencies
@@ -447,18 +435,16 @@ async function showInfoPanel(cellId: string): Promise<void> {
   const polEpoch = politicalEpochAtPosition(timePos);
 
   // Async load constituencies for compactness
-  const constituencies = geological() ? null : await loadGeoJsonCached('data/boundaries/constituencies-five-towns.geojson');
+  const constituencies = geological() ? null : await loadConstituencies();
   if (selectedCellId !== cellId) return;
   let ppLine = '';
   if (constituencies) {
-    const pcon = constituencies.features.find(f =>
-      f.geometry && pointInGeometry(cellLng, cellLat, f.geometry as GeoJSON.Geometry)
-    );
+    const [pcon] = constituencies.query(cellLng, cellLat, currentYear);
     if (pcon) {
-      const { pp } = constituencyCompactness(pcon);
+      const { pp } = constituencies.measure(pcon);
       const pconName = pcon.properties?.PCON22NM ?? pcon.properties?.PCON23NM ?? '';
       const rating = pp < 0.2 ? 'fragmented' : pp < 0.4 ? 'moderate' : 'compact';
-      ppLine = `<div style="margin-top:0.3rem"><span style="color:#555">Constituency</span><br>${pconName}<br><span style="color:#555">PP compactness</span> ${pp.toFixed(4)} <span style="color:#444">(${rating})</span></div>`;
+      ppLine = `<div style="margin-top:0.3rem"><span style="color:#555">Modern constituency</span><br>${pconName}<br><span style="color:#555">PP compactness</span> ${pp.toFixed(4)} <span style="color:#444">(${rating})</span></div>`;
     }
   }
 
@@ -502,7 +488,7 @@ async function showInfoPanel(cellId: string): Promise<void> {
     return;
   }
   // Async load Cliopatria
-  const cliopatria = await loadGeoJsonCached('data/historical/cliopatria-uk.geojson');
+  const cliopatria = await loadPolities();
   const polityDiv = document.getElementById('cell-info-polities');
   if (cellId !== selectedCellId || !polityDiv || !infoPanel) return;
 
@@ -512,15 +498,11 @@ async function showInfoPanel(cellId: string): Promise<void> {
   }
 
   const activePolities: string[] = [];
-  for (const f of cliopatria.features) {
-    if (!f.geometry) continue;
+  for (const f of cliopatria.query(cellLng, cellLat, currentYear)) {
     const from = f.properties?.FromYear ?? f.properties?.validFrom;
     const to = f.properties?.ToYear ?? f.properties?.validTo;
-    if ((from != null && from > currentYear) || (to != null && to < currentYear)) continue;
-    if (pointInGeometry(cellLng, cellLat, f.geometry as GeoJSON.Geometry)) {
-      const name = f.properties?.Name ?? f.properties?.name ?? '(unnamed)';
-      activePolities.push(`${name} (${from ?? '?'} - ${to ?? '?'})`);
-    }
+    const name = f.properties?.Name ?? f.properties?.name ?? '(unnamed)';
+    activePolities.push(`${name} (${from ?? '?'} - ${to ?? '?'})`);
   }
 
   if (activePolities.length > 0) {
@@ -555,7 +537,7 @@ viewer.screenSpaceEventHandler.setInputAction(
     if (res === null || (geological() && focusButton.disabled)) { deselect(); return; }
 
     const cellId = geological()
-      ? mesh?.visible(lat, lng, lat, lng).find(id => pointInRing(lat, lng, mesh!.boundary(id)!))
+      ? mesh?.pick(lat, lng)
       : latLngToCell(lat, lng, res);
     if (!cellId) { deselect(); return; }
     if (cellId === selectedCellId) { deselect(); return; }
@@ -666,9 +648,9 @@ setYear(0);
 
 Promise.all([
   fetch('/tectonic-mesh.json').then(r => r.json() as Promise<Mesh>),
-  fetch('/tectonics.wasm').then(r => r.arrayBuffer()).then(bytes => WebAssembly.instantiate(bytes)),
+  kernel,
 ]).then(([data, wasm]) => {
-  mesh = createMesh(data, wasm.instance);
+  mesh = createMesh(data, new WebAssembly.Instance(wasm));
   ageSlider.max = String(mesh.maxAge);
   ageSlider.disabled = false;
   setYear(currentYear);

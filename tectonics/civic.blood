@@ -1,0 +1,116 @@
+namespace tectonics
+
+// Ring records contain feature ID, exterior flag and start/end coordinate
+// offsets. Each pair is longitude then latitude. Bounds and dates are inclusive.
+@export("prepare_civic")
+pub fn prepare_civic(xy: [f64], rings: [u32], mut bounds: [f64]) {
+    for i in 0..(rings.len() / 4) {
+        let r = 4 * i
+        let start = rings[r + 2].to_u64()
+        let end = rings[r + 3].to_u64()
+        let west = 180.0
+        let east = -180.0
+        let south = 90.0
+        let north = -90.0
+        let p = start
+        while p < end {
+            let x = xy[p]
+            let y = xy[p + 1]
+            if x < west { west = x }
+            if x > east { east = x }
+            if y < south { south = y }
+            if y > north { north = y }
+            p += 2
+        }
+        bounds[r] = west
+        bounds[r + 1] = south
+        bounds[r + 2] = east
+        bounds[r + 3] = north
+    }
+}
+
+priv fn crosses_ray(x1: f64, y1: f64, x2: f64, y2: f64, x: f64, y: f64) -> bool {
+    (y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1
+}
+
+priv fn contains(xy: [f64], start: u64, end: u64, x: f64, y: f64) -> bool {
+    let inside = false
+    let p = start
+    let prev = end - 2
+    while p < end {
+        let a = xy[p + 1]
+        let b = xy[prev + 1]
+        if crosses_ray(xy[p], a, xy[prev], b, x, y) {
+            inside = !inside
+        }
+        prev = p
+        p += 2
+    }
+    inside
+}
+
+// Exterior rings start a polygon. Holes only subtract from that polygon.
+// Rings are grouped by feature, so a multi-part hit emits its ID once.
+@export("locate")
+pub fn locate(xy: [f64], rings: [u32], bounds: [f64], dates: [f64], x: f64, y: f64, year: f64, mut ids: [u32]) -> u32 {
+    let n: u64 = 0
+    let hit = false
+    for i in 0..(rings.len() / 4) {
+        let r = i * 4
+        let id = rings[r]
+        let outer = rings[r + 1] == 1
+        if outer {
+            hit = false
+        }
+        if n > 0 && ids[n - 1] == id { continue }
+        if !outer && !hit { continue }
+        let d = id.to_u64() * 2
+        if year >= dates[d] && year <= dates[d + 1] && x >= bounds[r] && y >= bounds[r + 1] && x <= bounds[r + 2] && y <= bounds[r + 3] {
+            if contains(xy, rings[r + 2].to_u64(), rings[r + 3].to_u64(), x, y) {
+                hit = outer
+            }
+        }
+        if hit && (r + 4 == rings.len() || rings[r + 5] == 1) {
+            ids[n] = id
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+// Local equirectangular approximation. Include all components and hole edges.
+@export("measure")
+pub fn measure(xy: [f64], rings: [u32], id: u32, mut result: [f64]) {
+    let area = 0.0
+    let perimeter = 0.0
+    for i in 0..(rings.len() / 4) {
+        let r = i * 4
+        if rings[r] != id { continue }
+        let start = rings[r + 2].to_u64()
+        let end = rings[r + 3].to_u64()
+        let p = start
+        let mid = 0.0
+        while p < end {
+            mid += xy[p + 1]
+            p += 2
+        }
+        mid = mid * 2.0 / (end - start).to_f64()
+        let scale = 111.32 * std.f64.cos(mid * 0.017453292519943295)
+        let twice = 0.0
+        let prev = end - 2
+        p = start
+        while p < end {
+            let dx = (xy[p] - xy[prev]) * scale
+            let dy = (xy[p + 1] - xy[prev + 1]) * 111.32
+            twice += (xy[prev] - xy[start]) * dy * scale - (xy[prev + 1] - xy[start + 1]) * dx * 111.32
+            perimeter += std.f64.sqrt(dx * dx + dy * dy)
+            prev = p
+            p += 2
+        }
+        let sign = if rings[r + 1] == 1 { 1.0 } else { -1.0 }
+        area += sign * std.f64.abs(twice) / 2.0
+    }
+    result[0] = area
+    result[1] = perimeter
+    result[2] = if perimeter > 0.0 { 12.566370614359172 * area / (perimeter * perimeter) } else { 0.0 }
+}

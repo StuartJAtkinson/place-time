@@ -8,6 +8,10 @@
 
 ---
 
+## Shared civic queries
+
+Run `npm run pack:civic` to produce an installable package under `dist/`. The package exposes the Blood polygon index for Node and browser clients, including map renderers that supply their own published GeoJSON. See [the spatial contract](SPATIAL-CONTRACT.md) for examples. Run `npm run verify:civic` for correctness checks and a local repeated-query benchmark.
+
 ## Tectonic mesh
 
 Run `npm run dev` and drag **UK mesh** to follow Five Towns through 0–335 million years. **Find Five Towns** recentres the view after an era jump. The regional model has nine sampled ages. Intermediate positions are approximate. Coastlines refresh on release and use a separate model.

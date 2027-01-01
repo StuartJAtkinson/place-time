@@ -10,6 +10,7 @@ interface Kernel {
   blood_alloc(bytes: number, alignment: number): number;
   reconstruct(...args: number[]): void;
   visible(...args: number[]): number;
+  pick(...args: number[]): number;
 }
 
 // One instance owns the buffers for one mesh. Allocate before taking views,
@@ -69,6 +70,10 @@ export function createMesh(data: Mesh, instance: WebAssembly.Instance) {
     visible(south: number, west: number, north: number, east: number) {
       const count = api.visible(points, width, rings, ringSize, south, west, north, east, results, cells.length);
       return Array.from(new Uint32Array(buffer, results, count), i => cells[i]);
+    },
+    pick(lat: number, lng: number) {
+      const n = api.pick(points, width, rings, ringSize, lat, lng, results, cells.length);
+      return n ? cells[new Uint32Array(buffer, results, 1)[0]] : undefined;
     },
     boundary(id: string): [number, number][] | null {
       if (!data.cells[id]) return null;

@@ -20,6 +20,7 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
+import { civicIndex } from '../src/core/civic-node.js';
 import { fileURLToPath } from 'url';
 import {
   getRes0Cells, cellToChildren, cellToBoundary, cellToLatLng,
@@ -56,27 +57,6 @@ function vertexId(lat: number, lng: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Point-in-polygon (ray casting)
-// ---------------------------------------------------------------------------
-function pointInRing(lng: number, lat: number, ring: number[][]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (((yi > lat) !== (yj > lat)) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)
-      inside = !inside;
-  }
-  return inside;
-}
-
-function pointOnPlate(lng: number, lat: number, feature: GeoJSON.Feature): boolean {
-  const g = feature.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
-  if (g.type === 'Polygon')
-    return pointInRing(lng, lat, g.coordinates[0] as number[][]);
-  if (g.type === 'MultiPolygon')
-    return g.coordinates.some(p => pointInRing(lng, lat, p[0] as number[][]));
-  return false;
-}
-
 // ---------------------------------------------------------------------------
 // GPlates Web Service — reconstruct points at a given time
 // Accepts batches of up to 500 points per request
@@ -233,25 +213,21 @@ async function main() {
     process.exit(1);
   }
   const plates = JSON.parse(readFileSync(platePath, 'utf-8')) as GeoJSON.FeatureCollection;
+  const plateIndex = civicIndex(plates);
 
-  // Find plate for a centroid lat/lng
-  function findPlate(lng: number, lat: number): string {
-    for (const plate of plates.features) {
-      if (pointOnPlate(lng, lat, plate)) {
-        return (plate.properties?.PlateName ?? plate.properties?.Name ?? 'Unknown') as string;
-      }
-    }
-    return 'Unknown';
+  // A cell contributes to several shared vertices. Classify it once.
+  const cellPlate = new Map<string, string>();
+  for (const id of cells) {
+    const [lat, lng] = cellToLatLng(id);
+    const [plate] = plateIndex.query(lng, lat, 0);
+    cellPlate.set(id, plate?.properties?.PlateName ?? plate?.properties?.Name ?? 'Unknown');
   }
 
   // For each vertex: find plate of each surrounding cell centroid, take majority
   const vertexPlates = new Map<string, string>();
   let assigned = 0;
   for (const v of vertices) {
-    const cellPlates = v.cellIds.map(cid => {
-      const [clat, clng] = cellToLatLng(cid);
-      return findPlate(clng, clat);
-    });
+    const cellPlates = v.cellIds.map(cid => cellPlate.get(cid)!);
     // Majority vote
     const counts = new Map<string, number>();
     for (const p of cellPlates) counts.set(p, (counts.get(p) ?? 0) + 1);

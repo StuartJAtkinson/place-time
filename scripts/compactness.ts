@@ -6,13 +6,14 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
-import { constituencyCompactness } from '../src/core/compactness.js';
+import { civicIndex } from '../src/core/civic-node.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = join(__dirname, '..');
 const CONSTITUENCIES_FILE = join(ROOT, 'data/boundaries/constituencies-five-towns.geojson');
 
 const data = JSON.parse(readFileSync(CONSTITUENCIES_FILE, 'utf-8'));
+const index = civicIndex(data);
 const features = data.features as GeoJSON.Feature[];
 
 console.log('\n=== Polsby-Popper Compactness Analysis ===');
@@ -24,7 +25,7 @@ for (const f of features) {
   if (!f.geometry) continue;
   const name = f.properties?.PCON22NM ?? f.properties?.PCON23NM ?? '(unnamed)';
 
-  const { pp, areaKm2, perimKm } = constituencyCompactness(f);
+  const { pp, areaKm2, perimKm } = index.measure(f);
   results.push({ name, pp, areaKm2, perimKm });
 
   console.log(`${name}`);

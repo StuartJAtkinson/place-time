@@ -59,6 +59,15 @@ test "cross the date line" {
 // bounding box against the viewport, excluding rings with missing vertices.
 @export("visible")
 pub fn visible(points: [f64], rings: [u32], south: f64, west: f64, north: f64, east: f64, mut ids: [u32]) -> u32 {
+    select_cells(points, rings, south, west, north, east, false, mut ids)
+}
+
+@export("pick")
+pub fn pick(points: [f64], rings: [u32], lat: f64, lng: f64, mut ids: [u32]) -> u32 {
+    select_cells(points, rings, lat, lng, lat, lng, true, mut ids)
+}
+
+priv fn select_cells(points: [f64], rings: [u32], south: f64, west: f64, north: f64, east: f64, exact: bool, mut ids: [u32]) -> u32 {
     let offset: u64 = 0
     let count: u64 = 0
     for i in 0..ids.len() {
@@ -69,10 +78,18 @@ pub fn visible(points: [f64], rings: [u32], south: f64, west: f64, north: f64, e
         let min_x = 180.0
         let max_x = -180.0
         let valid = true
+        let inside = false
         for j in 0..size {
             let p = (rings[offset + j].to_u64()) * 2
             let y = points[p]
             let x = points[p + 1]
+            if exact {
+                let prev = if j == 0 { size - 1 } else { j - 1 }
+                let q = rings[offset + prev].to_u64() * 2
+                if crosses_ray(x, y, points[q + 1], points[q], west, south) {
+                    inside = !inside
+                }
+            }
             if y == 999.0 { valid = false }
             if y < min_y { min_y = y }
             if y > max_y { max_y = y }
@@ -80,8 +97,9 @@ pub fn visible(points: [f64], rings: [u32], south: f64, west: f64, north: f64, e
             if x > max_x { max_x = x }
         }
         offset += size
-        if valid && min_y <= north && max_y >= south && min_x <= east && max_x >= west {
+        if valid && (!exact || inside) && min_y <= north && max_y >= south && min_x <= east && max_x >= west {
             ids[count] = i.to_u32()
+            if exact { return 1 }
             count += 1
         }
     }

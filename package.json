@@ -23,7 +23,10 @@
     "verify:blood": "tsx scripts/verify-tectonics.ts",
     "build:tectonic": "tsx scripts/build-tectonic-mesh.ts",
     "query": "tsx src/cli/query.ts",
-    "ollama:check": "curl -s http://localhost:11434/api/tags | jq ."
+    "ollama:check": "curl -s http://localhost:11434/api/tags | jq .",
+    "verify:civic": "tsx scripts/verify-civic.ts",
+    "prepack": "npm run build",
+    "pack:civic": "npm run build && npm pack --ignore-scripts --pack-destination dist"
   },
   "keywords": [
     "gis",
@@ -39,21 +42,38 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "cesium": "^1.141.0",
     "h3-js": "^4.4.0",
+    "@types/geojson": "^7946.0.14"
+  },
+  "devDependencies": {
+    "@types/node": "^25.8.0",
+    "cesium": "^1.141.0",
     "tsx": "^4.22.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.13",
     "vite-plugin-cesium": "^1.2.23"
   },
-  "devDependencies": {
-    "@types/geojson": "^7946.0.14",
-    "@types/node": "^25.8.0"
-  },
   "exports": {
+    "./civic": {
+      "types": "./dist/core/civic.d.ts",
+      "default": "./dist/core/civic.js"
+    },
+    "./civic/node": {
+      "types": "./dist/core/civic-node.d.ts",
+      "default": "./dist/core/civic-node.js"
+    },
+    "./kernel.wasm": "./public/tectonics.wasm",
     "./spatial": {
       "types": "./dist/core/spatial.d.ts",
       "default": "./dist/core/spatial.js"
     }
-  }
+  },
+  "files": [
+    "dist/core/civic*.js",
+    "dist/core/civic*.d.ts",
+    "dist/core/spatial.js",
+    "dist/core/spatial.d.ts",
+    "public/tectonics.wasm",
+    "SPATIAL-CONTRACT.md"
+  ]
 }

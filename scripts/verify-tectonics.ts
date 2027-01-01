@@ -25,6 +25,8 @@ const [lat, lng] = ring[0];
 assert(mesh.visible(lat, lng, lat, lng).includes(id));
 assert(!mesh.visible(53.69, -1.31, 53.69, -1.31).includes(id));
 assert.equal(mesh.plate(id), 'Eurasia');
+assert.equal(mesh.pick(48.8935, -5.7264), id);
+assert.equal(mesh.pick(0, 0), undefined);
 
 const fixture = createMesh({
   timeStepsMa: [0, 20, 50],

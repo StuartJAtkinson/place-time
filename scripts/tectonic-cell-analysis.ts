@@ -44,6 +44,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
+import { civicIndex } from '../src/core/civic-node.js';
 import { fileURLToPath } from 'url';
 import {
   getRes0Cells, cellToChildren, cellToBoundary, cellToLatLng, latLngToCell,
@@ -54,31 +55,6 @@ const ROOT      = join(__dirname, '..');
 const RESOLUTION = 6;  // PTR-10 leaf resolution
 
 // ---------------------------------------------------------------------------
-// Point-in-polygon (ray casting — works for plate polygons in WGS84)
-// ---------------------------------------------------------------------------
-function pointInRing(lng: number, lat: number, ring: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (((yi > lat) !== (yj > lat)) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)
-      inside = !inside;
-  }
-  return inside;
-}
-
-function pointInFeature(lng: number, lat: number, feature: GeoJSON.Feature): boolean {
-  const g = feature.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
-  if (g.type === 'Polygon') {
-    return pointInRing(lng, lat, g.coordinates[0] as [number, number][]);
-  }
-  if (g.type === 'MultiPolygon') {
-    return g.coordinates.some(poly =>
-      pointInRing(lng, lat, poly[0] as [number, number][])
-    );
-  }
-  return false;
-}
-
 // ---------------------------------------------------------------------------
 // Segment × polygon boundary intersection check
 // Returns true if the line segment (a→b) crosses any edge of the polygon ring
@@ -132,6 +108,7 @@ async function main() {
     process.exit(1);
   }
   const plates = JSON.parse(readFileSync(platePath, 'utf-8')) as GeoJSON.FeatureCollection;
+  const plateIndex = civicIndex(plates);
   console.log(`Loaded ${plates.features.length} tectonic plates`);
 
   // Enumerate all res-6 cells globally (or use a representative area)
@@ -165,12 +142,10 @@ async function main() {
     // Find which plate the centroid sits on
     let plateName: string | null = null;
     let plateId: string | null   = null;
-    for (const plate of plates.features) {
-      if (pointInFeature(lng, lat, plate)) {
-        plateName = (plate.properties?.PlateName ?? plate.properties?.Name ?? 'Unknown') as string;
-        plateId   = String(plate.properties?.PlateId ?? plate.properties?.plate_id ?? '');
-        break;
-      }
+    const [owner] = plateIndex.query(lng, lat, 0);
+    if (owner) {
+      plateName = owner.properties?.PlateName ?? owner.properties?.Name ?? 'Unknown';
+      plateId = String(owner.properties?.PlateId ?? owner.properties?.plate_id ?? '');
     }
 
     // Check if any cell edge crosses a plate boundary

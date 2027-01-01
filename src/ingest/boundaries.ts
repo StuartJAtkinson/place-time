@@ -8,6 +8,7 @@ import { writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import type { GeoFeature } from '../core/types.js';
+import { civicIndex } from '../core/civic-node.js';
 import { writeQlrFile } from '../core/qgis.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -39,26 +40,6 @@ const FIVE_TOWNS_POINTS = [
   { name: 'Knottingley',  lng: -1.2437, lat: 53.7109 },
   { name: 'Normanton',    lng: -1.4194, lat: 53.6987 },
 ];
-
-function pointInRing(lng: number, lat: number, ring: GeoJSON.Position[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (((yi > lat) !== (yj > lat)) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-function containsAnyTown(feature: GeoJSON.Feature): boolean {
-  const geom = feature.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
-  for (const town of FIVE_TOWNS_POINTS) {
-    const rings = geom.type === 'Polygon'
-      ? [geom.coordinates[0]]
-      : geom.coordinates.map(p => p[0]);
-    if (rings.some(ring => pointInRing(town.lng, town.lat, ring as GeoJSON.Position[]))) return true;
-  }
-  return false;
-}
 
 // ---------------------------------------------------------------------------
 // Generic ONS fetch — handles pagination via resultOffset
@@ -185,7 +166,9 @@ async function fetchConstituencies(): Promise<GeoJSON.FeatureCollection> {
       if (!res.ok) continue;
       const fc = await res.json() as GeoJSON.FeatureCollection;
       if (fc.features.length > 0) {
-        const filtered = fc.features.filter(containsAnyTown);
+        const index = civicIndex(fc);
+        const matches = new Set(FIVE_TOWNS_POINTS.flatMap(town => index.query(town.lng, town.lat, 2024)));
+        const filtered = fc.features.filter(feature => matches.has(feature));
         console.log(`  ${filtered.length}/${fc.features.length} constituencies contain a Five Towns point (${svc})`);
         if (filtered.length === 0) continue;
         return normalise(
