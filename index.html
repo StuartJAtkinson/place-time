@@ -61,7 +61,8 @@
       align-items: center;
       gap: 0.4rem;
     }
-    #ce-slider {
+    #mesh-status { font-size: 0.75rem; color: #ccc; }
+    #ce-slider, #mesh-age {
       flex: 1;
       accent-color: #e94560;
       cursor: pointer;
@@ -129,6 +130,13 @@
       <button class="era-btn" data-year="1750">Industrial<br><small>1750</small></button>
       <button class="era-btn" data-year="1900">Victorian<br><small>1900</small></button>
       <button class="era-btn" data-year="2024">Today<br><small>2024</small></button>
+    </div>
+
+    <div class="time-row">
+      <label for="mesh-age" class="era-label">UK mesh</label>
+      <input id="mesh-age" type="range" min="0" max="335" step="1" value="0" disabled aria-label="Millions of years ago" />
+      <output id="mesh-status" for="mesh-age">Loading mesh…</output>
+      <button id="mesh-focus" class="era-btn" disabled>Find Five Towns</button>
     </div>
 
     <!-- CE fine slider -->

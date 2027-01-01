@@ -7,64 +7,19 @@ import { COLUMN_TOP_M, hexAreaKm2 } from '../core/hexalog.js';
 import { constituencyCompactness } from '../core/compactness.js';
 import { yearToPosition, geologicalEpochAtPosition, politicalEpochAtPosition, DEFAULT_CONFIG } from '../core/timescale.js';
 
-// ---------------------------------------------------------------------------
-// Tectonic mesh
-// ---------------------------------------------------------------------------
-interface TectonicMesh {
-  timeStepsMa: number[];
-  vertices: Record<string, {
-    lat: number; lng: number; plate: string;
-    positions: Record<number, [number, number] | null>;
-  }>;
-  cells: Record<string, string[]>;
+import { createMesh, type Mesh } from './tectonics.js';
+
+let mesh: ReturnType<typeof createMesh> | undefined;
+const ageSlider = document.querySelector<HTMLInputElement>('#mesh-age')!;
+const meshStatus = document.querySelector<HTMLOutputElement>('#mesh-status')!;
+const focusButton = document.querySelector<HTMLButtonElement>('#mesh-focus')!;
+
+function geological(): boolean {
+  return currentYear < -100_000;
 }
 
-let tectonicMesh: TectonicMesh | null = null;
-
-fetch('/tectonic-mesh.json')
-  .then(r => r.ok ? r.json() : null)
-  .then((data: TectonicMesh | null) => {
-    if (data) {
-      tectonicMesh = data;
-      console.log(`Tectonic mesh loaded: ${Object.keys(data.vertices).length} vertices`);
-    }
-  })
-  .catch(() => {});
-
-function getCellPositionsAtTime(cellId: string, timeMa: number): Cesium.Cartesian3[] | null {
-  if (!tectonicMesh || !tectonicMesh.cells[cellId]) {
-    const boundary = cellToBoundary(cellId);
-    return boundary.map(([lat, lng]) => Cesium.Cartesian3.fromDegrees(lng, lat, WIRE_HEIGHT));
-  }
-
-  const vertexIds = tectonicMesh.cells[cellId];
-  const steps = tectonicMesh.timeStepsMa;
-  const hi = steps.findIndex(t => t >= timeMa);
-  const lo = hi <= 0 ? 0 : hi - 1;
-  const t0 = steps[lo], t1 = steps[hi < 0 ? steps.length - 1 : hi];
-  const alpha = t0 === t1 ? 0 : (timeMa - t0) / (t1 - t0);
-
-  const positions: Cesium.Cartesian3[] = [];
-  for (const vid of vertexIds) {
-    const v = tectonicMesh.vertices[vid];
-    if (!v) return null;
-    const p0 = v.positions[t0];
-    const p1 = v.positions[t1];
-    if (p0 === null && p1 === null) return null;
-    const pos0 = p0 ?? p1!;
-    const pos1 = p1 ?? p0!;
-    const lat = pos0[0] + (pos1[0] - pos0[0]) * alpha;
-    const lng = pos0[1] + (pos1[1] - pos0[1]) * alpha;
-    positions.push(Cesium.Cartesian3.fromDegrees(lng, lat, WIRE_HEIGHT));
-  }
-  positions.push(positions[0]);
-  return positions;
-}
-
-function yearToMa(year: number): number {
-  if (year >= 0) return 0;
-  if (year >= -1_000_000) return -year / 1e6;
-  return -year / 1e6;
+function boundaryFor(id: string): [number, number][] | null {
+  return geological() ? mesh?.boundary(id) ?? null : cellToBoundary(id);
 }
 
 Cesium.Ion.defaultAccessToken = '';
@@ -249,13 +204,6 @@ const H3_CELL_AREA_KM2: Partial<Record<number, number>> = {
   4: 1_770, 5: 253, 6: 36, 7: 5.16, 8: 0.74,
 };
 
-function estimateCellCount(resolution: number, altitudeM: number): number {
-  const R = 6_371;
-  const h = altitudeM / 1_000;
-  const visibleKm2 = 2 * Math.PI * R * R * h / (R + h);
-  return visibleKm2 / (H3_CELL_AREA_KM2[resolution] ?? 36);
-}
-
 // ---------------------------------------------------------------------------
 // Dynamic H3 Grid
 // ---------------------------------------------------------------------------
@@ -264,6 +212,7 @@ class DynamicHexGrid {
   private readonly lines: Cesium.PolylineCollection;
   private readonly displayed = new Map<string, Cesium.Polyline>();
   private currentRes = -1;
+  private displayedYear = NaN;
 
   constructor(scene: Cesium.Scene) {
     this.scene = scene;
@@ -288,7 +237,11 @@ class DynamicHexGrid {
     }
 
     for (const id of visible) {
-      if (!this.displayed.has(id)) {
+      const existing = this.displayed.get(id);
+      if (existing && this.displayedYear !== currentYear) {
+        const next = this.cellPositions(id);
+        if (next) existing.positions = next;
+      } else if (!existing) {
         const positions = this.cellPositions(id);
         if (!positions) continue;
         const line = this.lines.add({
@@ -302,20 +255,27 @@ class DynamicHexGrid {
     }
 
     this.currentRes = resolution;
+    this.displayedYear = currentYear;
   }
 
   private cellPositions(id: string): Cesium.Cartesian3[] | null {
-    const timeMa = yearToMa(currentYear);
-    if (timeMa > 0 && tectonicMesh) return getCellPositionsAtTime(id, timeMa);
-    const boundary = cellToBoundary(id);
+    const boundary = boundaryFor(id);
+    if (!boundary) return null;
     const pts = boundary.map(([lat, lng]) => Cesium.Cartesian3.fromDegrees(lng, lat, WIRE_HEIGHT));
     pts.push(pts[0]);
     return pts;
   }
 
   private computeVisible(resolution: number): string[] {
-    const alt = this.scene.camera.positionCartographic.height;
-    if (estimateCellCount(resolution, alt) > MAX_CELLS) return [];
+    if (geological()) {
+      if (!mesh || -currentYear / 1e6 > mesh.maxAge) return [];
+      const polygon = this.viewportPolygon();
+      if (polygon.length < 4) return [];
+      const lat = polygon.map(p => p[0]), lng = polygon.map(p => p[1]);
+      const ids = mesh.visible(Math.min(...lat), Math.min(...lng), Math.max(...lat), Math.max(...lng));
+      meshStatus.value = ids.length > MAX_CELLS ? 'Zoom in for mesh' : ids.length + ' UK cells';
+      return ids.length > MAX_CELLS ? [] : ids;
+    }
     if (resolution <= 2) {
       const res0 = getRes0Cells();
       return resolution === 0 ? [...res0] : res0.flatMap(r0 => cellToChildren(r0, resolution));
@@ -331,7 +291,12 @@ class DynamicHexGrid {
     }
 
     try {
-      return polygonToCells(polygon, resolution);
+      // Bound the actual viewport before asking H3 to allocate the grid.
+      const lat = polygon.map(p => p[0]), lng = polygon.map(p => p[1]);
+      const km2 = (Math.max(...lat) - Math.min(...lat)) * (Math.max(...lng) - Math.min(...lng)) * 111.32 ** 2;
+      if (km2 > MAX_CELLS * (H3_CELL_AREA_KM2[resolution] ?? 36) * 2) return [];
+      const cells = polygonToCells(polygon, resolution);
+      return cells.length <= MAX_CELLS ? cells : [];
     } catch {
       return [];
     }
@@ -398,7 +363,8 @@ function selectCellById(id: string): void {
   if (selectedPrism) { viewer.entities.remove(selectedPrism); selectedPrism = null; }
   selectedCellId = id;
 
-  const boundary = cellToBoundary(id);
+  const boundary = boundaryFor(id);
+  if (!boundary) return;
   const positions = boundary.map(([lat, lng]) => Cesium.Cartesian3.fromDegrees(lng, lat));
 
   selectedPrism = viewer.entities.add({
@@ -470,22 +436,19 @@ async function showInfoPanel(cellId: string): Promise<void> {
   hideInfoPanel();
 
   const res = resolutionForYear(currentYear) ?? GRID_RESOLUTION;
-  const [cellLat, cellLng] = cellToLatLng(cellId);
+  const ring = geological() ? mesh?.boundary(cellId) : null;
+  const [cellLat, cellLng] = ring ? centre(ring) : cellToLatLng(cellId);
   const areaKm2 = hexAreaKm2(res).toFixed(2);
 
-  let plateName = 'unknown';
-  if (tectonicMesh && tectonicMesh.cells[cellId]) {
-    const vid = tectonicMesh.cells[cellId][0];
-    const v = tectonicMesh.vertices[vid];
-    if (v) plateName = v.plate ?? plateName;
-  }
+  const plateName = mesh?.plate(cellId) ?? 'unknown';
 
   const timePos = yearToPosition(DEFAULT_CONFIG, currentYear);
   const geoEpoch = geologicalEpochAtPosition(timePos);
   const polEpoch = politicalEpochAtPosition(timePos);
 
   // Async load constituencies for compactness
-  const constituencies = await loadGeoJsonCached('data/boundaries/constituencies-five-towns.geojson');
+  const constituencies = geological() ? null : await loadGeoJsonCached('data/boundaries/constituencies-five-towns.geojson');
+  if (selectedCellId !== cellId) return;
   let ppLine = '';
   if (constituencies) {
     const pcon = constituencies.features.find(f =>
@@ -522,7 +485,7 @@ async function showInfoPanel(cellId: string): Promise<void> {
     </div>
     <hr style="border:none;border-top:1px solid #2a2a3e;margin:0.5rem 0">
     <div><span style="color:#555">H3 ID</span><br><span style="word-break:break-all;font-size:0.65rem">${cellId}</span></div>
-    <div style="margin-top:0.3rem"><span style="color:#555">Centroid</span><br>${Math.abs(cellLat).toFixed(4)}${cellLat < 0 ? 'S' : 'N'}, ${Math.abs(cellLng).toFixed(4)}${cellLng < 0 ? 'W' : 'E'}</div>
+    <div style="margin-top:0.3rem"><span style="color:#555">${ring ? 'Reconstructed centre' : 'Centroid'}</span><br>${Math.abs(cellLat).toFixed(4)}${cellLat < 0 ? 'S' : 'N'}, ${Math.abs(cellLng).toFixed(4)}${cellLng < 0 ? 'W' : 'E'}</div>
     <div style="margin-top:0.3rem"><span style="color:#555">Era</span><br>${formatYear(currentYear)}</div>
     <div style="margin-top:0.3rem"><span style="color:#555">Plate</span><br>${plateName}</div>
     ${geoLine}
@@ -531,13 +494,17 @@ async function showInfoPanel(cellId: string): Promise<void> {
     <div style="margin-top:0.3rem"><span style="color:#555">H3 res ${res}</span><br><span style="color:#555">~${areaKm2} km2 per cell</span></div>
     <div id="cell-info-polities" style="margin-top:0.5rem"><span style="color:#555">Cliopatria polities</span><br><em style="color:#444">loading...</em></div>
   `;
-  document.getElementById('cell-info-close')?.addEventListener('click', () => { infoPanel?.remove(); infoPanel = null; });
+  infoPanel.querySelector('#cell-info-close')?.addEventListener('click', deselect);
   document.body.appendChild(infoPanel);
 
+  if (geological()) {
+    infoPanel.querySelector('#cell-info-polities')?.remove();
+    return;
+  }
   // Async load Cliopatria
   const cliopatria = await loadGeoJsonCached('data/historical/cliopatria-uk.geojson');
   const polityDiv = document.getElementById('cell-info-polities');
-  if (!polityDiv || !infoPanel) return;
+  if (cellId !== selectedCellId || !polityDiv || !infoPanel) return;
 
   if (!cliopatria) {
     polityDiv.innerHTML = `<span style="color:#555">Cliopatria polities</span><br><em style="color:#444">unavailable</em>`;
@@ -585,9 +552,12 @@ viewer.screenSpaceEventHandler.setInputAction(
     const lng = Cesium.Math.toDegrees(carto.longitude);
 
     const res = resolutionForYear(currentYear);
-    if (res === null) { deselect(); return; }
+    if (res === null || (geological() && focusButton.disabled)) { deselect(); return; }
 
-    const cellId = latLngToCell(lat, lng, res);
+    const cellId = geological()
+      ? mesh?.visible(lat, lng, lat, lng).find(id => pointInRing(lat, lng, mesh!.boundary(id)!))
+      : latLngToCell(lat, lng, res);
+    if (!cellId) { deselect(); return; }
     if (cellId === selectedCellId) { deselect(); return; }
 
     selectCellById(cellId);
@@ -614,8 +584,16 @@ const yearDisplay = document.getElementById('year-display') as HTMLSpanElement;
 const ceSlider = document.getElementById('ce-slider') as HTMLInputElement;
 const ceInput = document.getElementById('ce-input') as HTMLInputElement;
 
-function setYear(y: number): void {
+function setYear(y: number, preview = false): void {
   currentYear = y;
+  const age = Math.max(0, -y / 1e6);
+  if (mesh) {
+    ageSlider.value = String(age);
+    focusButton.disabled = age > mesh.maxAge;
+    ageSlider.setAttribute("aria-valuetext", ageSlider.value + " million years ago");
+    meshStatus.value = focusButton.disabled ? 'Outside 0–335 Ma' : '0–335 Ma';
+    if (!focusButton.disabled) mesh.setAge(geological() ? age : 0);
+  }
   yearDisplay.textContent = formatYear(y);
   if (y >= 0 && y <= 2024) ceSlider.value = String(y);
   ceInput.value = y >= Number(ceInput.min) && y <= Number(ceInput.max) ? String(y) : "";
@@ -627,21 +605,22 @@ function setYear(y: number): void {
 
   viewer.scene.globe.translucency.enabled = preEarth;
 
-  if (!preEarth) updateImageryForYear(y).catch(() => {});
+  if (!preEarth && !preview) updateImageryForYear(y).catch(() => {});
 
   deselect();
 
-  hexGrid.clear();
+  if (preview) focusFiveTowns();
   if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
   const res = resolutionForYear(y);
   if (res !== null) hexGrid.update(res);
+  else hexGrid.clear();
 
-  document.querySelectorAll<HTMLButtonElement>('.era-btn').forEach(btn => {
+  document.querySelectorAll<HTMLButtonElement>('.era-btn[data-year]').forEach(btn => {
     btn.classList.toggle('active', parseInt(btn.dataset.year ?? '999') === y);
   });
 }
 
-document.querySelectorAll<HTMLButtonElement>('.era-btn').forEach(btn => {
+document.querySelectorAll<HTMLButtonElement>('.era-btn[data-year]').forEach(btn => {
   btn.addEventListener('click', () => setYear(parseInt(btn.dataset.year!)));
 });
 ceSlider.addEventListener('input', () => {
@@ -654,7 +633,49 @@ ceInput.addEventListener('change', () => {
   if (!isNaN(y)) { if (y >= 0 && y <= 2024) ceSlider.value = String(y); setYear(y); }
 });
 
+// Local UK cells have no date-line crossings.
+function centre(ring: [number, number][]): [number, number] {
+  const [lat, lng] = ring.reduce(([a, b], [y, x]) => [a + y, b + x], [0, 0]);
+  return [lat / ring.length, lng / ring.length];
+}
+
+function focusFiveTowns(): void {
+  const ring = mesh?.boundary(latLngToCell(53.69, -1.31, GRID_RESOLUTION));
+  if (!ring) return;
+  const [lat, lng] = centre(ring);
+  viewer.camera.setView({
+    destination: Cesium.Cartesian3.fromDegrees(lng, lat, 100_000),
+    orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
+  });
+  scheduleGridUpdate();
+}
+
+focusButton.addEventListener('click', focusFiveTowns);
+let previewFrame = 0;
+ageSlider.addEventListener('input', () => {
+  cancelAnimationFrame(previewFrame);
+  previewFrame = requestAnimationFrame(() => setYear(-Number(ageSlider.value) * 1e6, true));
+});
+ageSlider.addEventListener('change', () => {
+  cancelAnimationFrame(previewFrame);
+  setYear(-Number(ageSlider.value) * 1e6, true);
+  updateImageryForYear(currentYear).catch(console.error);
+});
+
 setYear(0);
+
+Promise.all([
+  fetch('/tectonic-mesh.json').then(r => r.json() as Promise<Mesh>),
+  fetch('/tectonics.wasm').then(r => r.arrayBuffer()).then(bytes => WebAssembly.instantiate(bytes)),
+]).then(([data, wasm]) => {
+  mesh = createMesh(data, wasm.instance);
+  ageSlider.max = String(mesh.maxAge);
+  ageSlider.disabled = false;
+  setYear(currentYear);
+}).catch(error => {
+  meshStatus.value = 'UK mesh unavailable';
+  console.error('Failed to load tectonic mesh', error);
+});
 
 // ---------------------------------------------------------------------------
 // Keyboard

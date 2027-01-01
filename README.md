@@ -3,10 +3,16 @@
 > A queryable spatial index stacking geological → historical → political layers across time, indexed by H3 hexagonal tessellation. Focus area: Five Towns, West Yorkshire.
 
 **Status:** Working proof-of-concept — Phases 0–4 complete, era imagery active  
-**Stack:** TypeScript / Node.js / H3-js / Cesium / QGIS  
+**Stack:** Blood (WebAssembly) / TypeScript / Node.js / H3-js / Cesium / QGIS<br>
 **Budget:** £0 (all open data sources)
 
 ---
+
+## Tectonic mesh
+
+Run `npm run dev` and drag **UK mesh** to follow Five Towns through 0–335 million years. **Find Five Towns** recentres the view after an era jump. The regional model has nine sampled ages. Intermediate positions are approximate. Coastlines refresh on release and use a separate model.
+
+The browser loads the checked-in WebAssembly module. To rebuild it, put Blood 0.0.30, Clang and wasm-ld on PATH and run `npm run build:blood` followed by `npm run verify:blood`. The latter checks the compiled module against the full mesh. See [mesh transitions](research/11-mesh-transitions.md) for the model limits and migration scope.
 
 ## What It Does
 

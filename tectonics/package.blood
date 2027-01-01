@@ -1,0 +1,5 @@
+Package {
+    name: "tectonics"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["reconstruct", "visible"] }
+}
