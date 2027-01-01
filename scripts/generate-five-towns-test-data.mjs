@@ -1,6 +1,6 @@
 // Generate Five Towns hex grid test data for QGIS verification
 import * as h3 from 'h3-js';
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import path from 'path';
@@ -10,13 +10,13 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 // Five Towns approximate centre
 const LAT = 53.7;
 const LNG = -1.3;
-const FIVE_TOWNS = [
-  { name: "Pontefract", lat: 53.699, lng: -1.312 },
-  { name: "Knottingley", lat: 53.712, lng: -1.253 },
-  { name: "Featherstone", lat: 53.681, lng: -1.289 },
-  { name: "Castleford", lat: 53.727, lng: -1.283 },
-  { name: "Normanton", lat: 53.703, lng: -1.223 },
-];
+const settlements = JSON.parse(readFileSync(join(__dirname, '../data/historical/yorkshire-settlements-osm.geojson'), 'utf8'));
+const FIVE_TOWNS = ['Pontefract', 'Knottingley', 'Featherstone', 'Castleford', 'Normanton'].map(name => {
+  const matches = settlements.features.filter(f => f.properties.name === name && f.geometry.type === 'Point');
+  if (matches.length !== 1) throw new Error(`Expected exactly one OSM point for ${name}`);
+  const [lng, lat] = matches[0].geometry.coordinates;
+  return { name, lng, lat };
+});
 
 // Generate hex grid at res 8 (~8.7km hexes, town-scale) covering Five Towns
 const centre = h3.latLngToCell(LAT, LNG, 8);
@@ -44,11 +44,6 @@ function h3ToGeoJSON(cells, properties = {}) {
 
 const outDir = join(__dirname, '../public/data');
 
-// Write hex grid at res 8 (town-scale, ~0.73 km2 per hex)
-const hexGrid = h3ToGeoJSON(allCells, { layer: 'hex-grid', resolution: 8 });
-writeFileSync(join(outDir, 'five-towns-hex-grid.geojson'), JSON.stringify(hexGrid, null, 2));
-console.log(`Written: public/data/five-towns-hex-grid.geojson (${allCells.length} hexes)`);
-
 // Write Five Towns point locations
 const places = {
   type: 'FeatureCollection',
@@ -60,6 +55,13 @@ const places = {
 };
 writeFileSync(join(outDir, 'five-towns-places.geojson'), JSON.stringify(places, null, 2));
 console.log(`Written: public/data/five-towns-places.geojson (${FIVE_TOWNS.length} places)`);
+
+if (process.argv.includes("--places-only")) process.exit(0);
+
+// Write hex grid at res 8 (town-scale, ~0.73 km2 per hex)
+const hexGrid = h3ToGeoJSON(allCells, { layer: 'hex-grid', resolution: 8 });
+writeFileSync(join(outDir, 'five-towns-hex-grid.geojson'), JSON.stringify(hexGrid, null, 2));
+console.log(`Written: public/data/five-towns-hex-grid.geojson (${allCells.length} hexes)`);
 
 // Generate QLR files
 function qlrFor(layerId, name, dataPath, fillColor, strokeColor = '100,100,100,255') {

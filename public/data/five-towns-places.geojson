@@ -5,14 +5,14 @@
       "type": "Feature",
       "properties": {
         "name": "Pontefract",
-        "lat": 53.699,
-        "lng": -1.312
+        "lat": 53.6917422,
+        "lng": -1.3105722
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -1.312,
-          53.699
+          -1.3105722,
+          53.6917422
         ]
       }
     },
@@ -20,14 +20,14 @@
       "type": "Feature",
       "properties": {
         "name": "Knottingley",
-        "lat": 53.712,
-        "lng": -1.253
+        "lat": 53.7092062,
+        "lng": -1.238314
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -1.253,
-          53.712
+          -1.238314,
+          53.7092062
         ]
       }
     },
@@ -35,14 +35,14 @@
       "type": "Feature",
       "properties": {
         "name": "Featherstone",
-        "lat": 53.681,
-        "lng": -1.289
+        "lat": 53.6776918,
+        "lng": -1.3582713
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -1.289,
-          53.681
+          -1.3582713,
+          53.6776918
         ]
       }
     },
@@ -50,14 +50,14 @@
       "type": "Feature",
       "properties": {
         "name": "Castleford",
-        "lat": 53.727,
-        "lng": -1.283
+        "lat": 53.7262305,
+        "lng": -1.3517218
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -1.283,
-          53.727
+          -1.3517218,
+          53.7262305
         ]
       }
     },
@@ -65,14 +65,14 @@
       "type": "Feature",
       "properties": {
         "name": "Normanton",
-        "lat": 53.703,
-        "lng": -1.223
+        "lat": 53.6991226,
+        "lng": -1.4194401
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -1.223,
-          53.703
+          -1.4194401,
+          53.6991226
         ]
       }
     }

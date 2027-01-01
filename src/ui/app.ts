@@ -617,7 +617,8 @@ const ceInput = document.getElementById('ce-input') as HTMLInputElement;
 function setYear(y: number): void {
   currentYear = y;
   yearDisplay.textContent = formatYear(y);
-  if (y >= 0 && y <= 2024) { ceSlider.value = String(y); ceInput.value = String(y); }
+  if (y >= 0 && y <= 2024) ceSlider.value = String(y);
+  ceInput.value = y >= Number(ceInput.min) && y <= Number(ceInput.max) ? String(y) : "";
 
   const preEarth = y < EARTH_FORMED;
   if (viewer.scene.skyBox) viewer.scene.skyBox.show = !preEarth;
