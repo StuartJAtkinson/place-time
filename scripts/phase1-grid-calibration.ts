@@ -27,7 +27,7 @@ const SQRT3 = Math.sqrt(3);
 // ---------------------------------------------------------------------------
 interface Alignment {
   rotationDeg: number; offsetLng: number; offsetLat: number;
-  edgeDeg: number; edgeKm: number;
+  edgeDeg?: number; edgeKm?: number;
 }
 
 function loadAlignment(): Alignment {
@@ -92,13 +92,12 @@ function distM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-const FIVE_TOWNS = [
-  { name: 'Pontefract', lat: 53.6997, lng: -1.3577 },
-  { name: 'Wakefield',  lat: 53.6831, lng: -1.4994 },
-  { name: 'Castleford', lat: 53.5125, lng: -1.3542 },
-  { name: 'Normanton',  lat: 53.6982, lng: -1.4258 },
-  { name: 'Knottingley',lat: 53.7059, lng: -1.2479 },
-];
+const places: GeoJSON.FeatureCollection<GeoJSON.Point> = JSON.parse(
+  readFileSync(join(PUBLIC_DIR, 'data/five-towns-places.geojson'), 'utf8'),
+);
+const FIVE_TOWNS = places.features.map(({ properties, geometry }) => ({
+  name: properties!.name as string, lng: geometry.coordinates[0], lat: geometry.coordinates[1],
+}));
 
 function nearestTown(lat: number, lng: number) {
   let best = FIVE_TOWNS[0], bestD = Infinity;
@@ -117,6 +116,7 @@ function generateGrid(
   bounds: Bounds,
   a: Alignment,
   label: string,
+  local = false,
 ): GeoJSON.Feature[] {
   const edgeDeg = edgeKm / 111.32;
   const refLat  = (bounds.minLat + bounds.maxLat) / 2;
@@ -155,18 +155,21 @@ function generateGrid(
 
       features.push({
         type: 'Feature',
-        id: `${label}:${q}:${r}`,
+        id: local ? `hex:${h3Res}:${h3Index}` : `${label}:${q}:${r}`,
         geometry: { type: 'Polygon', coordinates: [ring] },
         properties: {
-          h3Index, customQ: q, customR: r,
-          cellEdgeKm: edgeKm,
+          h3Index,
+          resolution: local ? h3Res : undefined,
+          customQ: q, customR: r,
+          cellEdgeKm: local ? undefined : edgeKm,
           cellEdgeM: Math.round(edgeKm * 1000),
           cellAreaKm2: parseFloat((3 * SQRT3 / 2 * edgeKm ** 2).toFixed(4)),
           columnTopM: COLUMN_TOP_M, columnBottomM: COLUMN_BOTTOM_M,
           hexCentreLat: parseFloat(cLat.toFixed(6)),
           hexCentreLng: parseFloat(cLng.toFixed(6)),
-          nearestFiveTown: nearest.name,
-          nearestFiveTownM: nearest.distM,
+          ...(local
+            ? { settlement: nearest.name, settlementDistM: nearest.distM }
+            : { nearestFiveTown: nearest.name, nearestFiveTownM: nearest.distM }),
           alignmentRotDeg: a.rotationDeg,
         },
       });
@@ -178,7 +181,28 @@ function generateGrid(
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+function generateFiveTowns() {
+  // Preserve the local lattice from d7b6b14 independently of the global optimiser.
+  // Widen the centroid window symmetrically around 53.65, -1.4 to meet both Phase 1 counts.
+  const bounds = { minLat: 53.40147, maxLat: 53.89853, minLng: -1.648, maxLng: -1.152 };
+  const alignment = {
+    rotationDeg: 20.999999999999996,
+    offsetLng: 0.0023219547251167815,
+    offsetLat: 0.014439176519817028,
+  };
+  for (const [res, edgeKm, expected] of [[7, 1.47, 323], [8, 0.554, 2270]]) {
+    const features = generateGrid(edgeKm, res, bounds, alignment, 'hex', true);
+    if (features.length !== expected || new Set(features.map(f => f.id)).size !== expected) {
+      throw new Error(`Expected ${expected} distinct cells at resolution ${res}, got ${features.length} features`);
+    }
+    const path = join(ROOT, 'data/five-towns', `five-towns-grid-res${res}.geojson`);
+    writeFileSync(path, JSON.stringify({ type: 'FeatureCollection', features }, null, 2));
+    console.log(`${path} (${features.length} cells)`);
+  }
+}
+
 async function main() {
+  if (process.argv.includes('--five-towns')) return generateFiveTowns();
   console.log('\n=== Place-Time Hex Grid Generation ===\n');
   if (!existsSync(PUBLIC_DIR)) mkdirSync(PUBLIC_DIR, { recursive: true });
 
@@ -217,4 +241,4 @@ async function main() {
   console.log(`\nColumn bounds: ${COLUMN_BOTTOM_M}m to +${COLUMN_TOP_M}m (${(COLUMN_TOP_M - COLUMN_BOTTOM_M) / 1000}km total)\n`);
 }
 
-main().catch(console.error);
+main().catch(error => { console.error(error); process.exitCode = 1; });

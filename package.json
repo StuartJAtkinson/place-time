@@ -16,6 +16,7 @@
     "build:qgis": "tsx scripts/generate-qgis-project.ts",
     "build:timescale": "tsx scripts/build-timescale.ts",
     "optimise:grid": "tsx scripts/optimise-grid-alignment.ts",
+    "generate:five-towns": "node scripts/generate-five-towns-test-data.mjs --places-only && tsx scripts/phase1-grid-calibration.ts --five-towns",
     "generate:h3": "tsx scripts/generate-h3-global-grids.ts",
     "analyse:tectonic": "tsx scripts/tectonic-cell-analysis.ts",
     "build:tectonic": "tsx scripts/build-tectonic-mesh.ts",

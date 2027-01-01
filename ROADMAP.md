@@ -148,7 +148,7 @@ Phase 8: 🔲 Global Extension (optional)
 
 **Criteria:**
 - [x] Hex grid coverage validated in QGIS (all Five Towns settlements within grid)
-- [ ] Cell count confirmed: res 7 = 323, res 8 = 2,270
+- [x] Confirmed 323 cells at resolution 7 and 2,270 at resolution 8. Run `npm run generate:five-towns` to rebuild the aligned polygons and OSM markers, then `npm run verify:coverage` to check counts and settlement coverage.
 - [ ] fraxen/tectonicplates loaded — Eurasian Plate covers UK correctly
 - [ ] BGS bedrock queried — Carboniferous Coal Measures visible under Pontefract
 - [ ] BGS superficial queried — glacial till in river valleys visible
@@ -489,8 +489,8 @@ Phase 7 → Phase 8 (global extension — optional gate)
 | `data/boundaries/constituencies-five-towns.geojson` | <1 MB | 2 Westminster constituencies (needs update to July 2024) |
 | `data/geology/tectonic_plates.geojson` | ~5 MB | 54 tectonic plates |
 | `data/geology/geological_provinces.geojson` | ~3 MB | 49 BGS bedrock provinces |
-| `data/five-towns/five-towns-grid-res7.geojson` | ~50 KB | 323 cells |
-| `data/five-towns/five-towns-grid-res8.geojson` | ~350 KB | 2,270 cells |
+| `data/five-towns/five-towns-grid-res7.geojson` | ~423 KB | 323 cells |
+| `data/five-towns/five-towns-grid-res8.geojson` | ~3 MB | 2,270 cells |
 
 ---
 

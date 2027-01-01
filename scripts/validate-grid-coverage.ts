@@ -18,7 +18,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const load = <T>(p: string) => JSON.parse(readFileSync(join(ROOT, p), 'utf-8')) as T;
 
 const TOWNS = ['Pontefract', 'Castleford', 'Featherstone', 'Knottingley', 'Normanton'];
-const GRIDS = [7, 8, 9].map(r => `data/five-towns/five-towns-grid-res${r}.geojson`);
+const GRIDS = [[7, 323], [8, 2270], [9, undefined]] as const;
 
 /** Ray-cast point-in-ring (outer ring only; grid cells have no holes). */
 export function inRing([x, y]: Position, ring: Position[]): boolean {
@@ -49,8 +49,15 @@ const settlements: { name: string; pt: Position }[] = [
 ];
 
 let misses = 0;
-for (const path of GRIDS) {
+for (const [resolution, expected] of GRIDS) {
+  const path = `data/five-towns/five-towns-grid-res${resolution}.geojson`;
   const cells = load<FeatureCollection<Polygon>>(path).features;
+  if (expected !== undefined) {
+    const ids = new Set(cells.map(c => c.id));
+    if (cells.length !== expected || ids.size !== expected || ids.has(undefined)) {
+      throw new Error(`${path} expected ${expected} distinct cells, found ${cells.length} features and ${ids.size} distinct IDs`);
+    }
+  }
   const missing = settlements.filter(s => !cells.some(c => inRing(s.pt, c.geometry.coordinates[0])));
   misses += missing.length;
   console.log(`${missing.length ? '✗' : '✓'} ${path}: ${settlements.length - missing.length}/${settlements.length} settlements covered (${cells.length} cells)`);
